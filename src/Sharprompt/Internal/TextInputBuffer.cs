@@ -29,13 +29,14 @@ internal class TextInputBuffer
     public bool IsEnd => _position == _inputBuffer.Length;
 
     /// <summary>
-    /// Inserts a UTF-16 code unit at the cursor and advances the cursor past it.
+    /// Inserts a UTF-16 code unit and advances past the resulting text element.
     /// </summary>
     /// <param name="value">The UTF-16 code unit to insert at the cursor.</param>
     public void Insert(char value)
     {
         _inputBuffer.Insert(_position++, value);
-        _isTextElementStartsDirty = true;
+        // Keep the insertion point ready for the low surrogate of a supplementary character.
+        OnEdited(char.IsHighSurrogate(value));
     }
 
     /// <summary>
@@ -49,11 +50,11 @@ internal class TextInputBuffer
 
         _position = start;
         _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        OnEdited();
     }
 
     /// <summary>
-    /// Removes the Unicode text element at the cursor without moving the cursor.
+    /// Removes the Unicode text element at the cursor.
     /// </summary>
     /// <remarks>Callers check IsEnd before deleting.</remarks>
     public void Delete()
@@ -61,7 +62,7 @@ internal class TextInputBuffer
         var end = GetNextTextElementEnd(_position);
 
         _inputBuffer.Remove(_position, end - _position);
-        _isTextElementStartsDirty = true;
+        OnEdited();
     }
 
     /// <summary>
@@ -98,11 +99,11 @@ internal class TextInputBuffer
         }
 
         _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        OnEdited();
     }
 
     /// <summary>
-    /// Removes the following word and its trailing whitespace without moving the cursor.
+    /// Removes the following word and its trailing whitespace.
     /// </summary>
     public void DeleteWord()
     {
@@ -135,7 +136,7 @@ internal class TextInputBuffer
         }
 
         _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        OnEdited();
     }
 
     /// <summary>
@@ -249,6 +250,18 @@ internal class TextInputBuffer
     /// </summary>
     /// <returns>The complete input string.</returns>
     public override string ToString() => _inputBuffer.ToString();
+
+    private void OnEdited(bool awaitingLowSurrogate = false)
+    {
+        _isTextElementStartsDirty = true;
+
+        if (!awaitingLowSurrogate && !IsStart && !IsEnd)
+        {
+            // Edits can join the text on either side. Stay at the current boundary
+            // if it still exists, otherwise advance to the end of the merged cluster.
+            _position = GetNextTextElementEnd(_position - 1);
+        }
+    }
 
     private int GetPreviousTextElementStart(int position)
     {

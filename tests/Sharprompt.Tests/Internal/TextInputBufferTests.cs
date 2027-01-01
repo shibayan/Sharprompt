@@ -330,6 +330,69 @@ public class TextInputBufferTests
         Assert.Equal(string.Empty, textInputBuffer.ToForwardString());
     }
 
+    [Theory]
+    [InlineData("क_ष!", '\u094D', "क्ष")]
+    [InlineData("👩_💻!", '\u200D', "👩‍💻")]
+    public void InsertMovesPastMergedCluster(string value, char inserted, string cluster)
+    {
+        var buffer = CreateTextInputBuffer(value);
+
+        buffer.Insert(inserted);
+
+        Assert.Equal(cluster, buffer.ToBackwardString());
+        Assert.Equal("!", buffer.ToForwardString());
+        buffer.Backspace();
+        Assert.Equal("!", buffer.ToString());
+    }
+
+    [Fact]
+    public void InsertSurrogatePairBeforeCombiningMark()
+    {
+        var buffer = CreateTextInputBuffer("_\u0301!");
+
+        foreach (var c in "🍣")
+        {
+            buffer.Insert(c);
+        }
+
+        Assert.Equal("🍣\u0301", buffer.ToBackwardString());
+        Assert.Equal("!", buffer.ToForwardString());
+    }
+
+    [Theory]
+    [InlineData("क्x_ष!", true)]
+    [InlineData("क्_xष!", false)]
+    public void RemovalMovesPastMergedCluster(string value, bool backspace)
+    {
+        var buffer = CreateTextInputBuffer(value);
+
+        if (backspace)
+        {
+            buffer.Backspace();
+        }
+        else
+        {
+            buffer.Delete();
+        }
+
+        Assert.Equal("क्ष", buffer.ToBackwardString());
+        Assert.Equal("!", buffer.ToForwardString());
+        buffer.MoveBackward();
+        buffer.Delete();
+        Assert.Equal("!", buffer.ToString());
+    }
+
+    [Fact]
+    public void DeleteWordMovesPastMergedCluster()
+    {
+        var buffer = CreateTextInputBuffer("क्_x ष!");
+
+        buffer.DeleteWord();
+
+        Assert.Equal("क्ष", buffer.ToBackwardString());
+        Assert.Equal("!", buffer.ToForwardString());
+    }
+
     private static TextInputBuffer CreateTextInputBuffer(string value)
     {
         var textInputBuffer = new TextInputBuffer();
