@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Text;
+﻿using System.Text;
 
 namespace Sharprompt.Internal;
 
@@ -298,7 +297,7 @@ internal class TextInputBuffer
     {
         if (_isTextElementStartsDirty)
         {
-            _textElementStarts = StringInfo.ParseCombiningCharacters(_inputBuffer.ToString());
+            _textElementStarts = GraphemeBoundary.GetStarts(_inputBuffer.ToString());
             _isTextElementStartsDirty = false;
         }
 

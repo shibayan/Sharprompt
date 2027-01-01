@@ -23,6 +23,23 @@ public class EastAsianWidthTests
     [InlineData("🇯🇵", 2)]
     [InlineData("👩‍💻", 2)]
     [InlineData("👨‍👩‍👧‍👦", 2)]
+    [InlineData("\U0001F6D8", 2)] // Landslide
+    [InlineData("\U0001FA8A", 2)] // Trombone
+    [InlineData("\U0001FA8E", 2)] // Treasure chest
+    [InlineData("\U0001FAC8", 2)] // Hairy creature
+    [InlineData("\U0001FACD", 2)] // Orca
+    [InlineData("\U0001FAEA", 2)] // Distorted face
+    [InlineData("\U0001FAEF", 2)] // Fight cloud
+    [InlineData("\U0001FAEB", 1)] // Reserved, just outside a wide range
+    [InlineData("\U00016FF2\U00018DF2", 4)]
+    [InlineData("\U00018DF3", 1)]
+    [InlineData("\u2630", 2)]
+    [InlineData("Ω", 1)]
+    [InlineData("\u1AE0", 0)]
+    [InlineData("a\u1AE0", 1)]
+    [InlineData("a\u200D", 1)]
+    [InlineData("❤\uFE0E", 1)]
+    [InlineData("🙂\u200D↔️", 2)]
     public void GetWidth(string value, int width)
     {
         Assert.Equal(width, value.GetWidth());

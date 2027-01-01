@@ -37,6 +37,9 @@ public class TextInputBufferTests
     [InlineData("aあ𩸽🍣", "aあ𩸽")]
     [InlineData("👩‍💻", "")]
     [InlineData("a👩‍💻", "a")]
+    [InlineData("ab\u1AE0", "a")]
+    [InlineData("a\u0915\u094D\u0937", "a")]
+    [InlineData("a\U0001FACD", "a")]
     public void Backspace(string value, string substring)
     {
         var textInputBuffer = new TextInputBuffer();
@@ -61,6 +64,8 @@ public class TextInputBufferTests
     [InlineData("aあ𩸽🍣", "あ𩸽🍣")]
     [InlineData("👩‍💻", "")]
     [InlineData("👩‍💻a", "a")]
+    [InlineData("b\u1AE0a", "a")]
+    [InlineData("🇯🇵🇺🇸", "🇺🇸")]
     public void Delete(string value, string substring)
     {
         var textInputBuffer = new TextInputBuffer();

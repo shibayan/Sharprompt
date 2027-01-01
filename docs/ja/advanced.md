@@ -75,7 +75,9 @@ public enum Priority
 
 ## Unicode サポート
 
-Sharprompt はマルチバイト文字と絵文字をサポートしています。最良の結果を得るには、出力エンコーディングを UTF-8 に設定してください:
+Sharprompt は Unicode 17.0 のデータを使い、拡張書記素クラスタ単位でカーソルを移動し、文字を削除します。たとえば、結合文字で濁点を付けた「が」や家族の絵文字は、Backspace を 1 回押すとまとめて削除できます。
+
+表示幅は東アジアの文字幅が Wide または Fullwidth の文字を 2 列、Ambiguous の文字を 1 列として見積もります。実際の表示幅は端末によって異なる場合があります。出力エンコーディングには UTF-8 を推奨します。
 
 ```csharp
 Console.OutputEncoding = Encoding.UTF8;
