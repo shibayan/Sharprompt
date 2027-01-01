@@ -82,15 +82,5 @@ internal class PasswordForm : FormBase<string>
         return true;
     }
 
-    private bool HandleBackspace()
-    {
-        if (InputBuffer.IsStart)
-        {
-            return false;
-        }
-
-        InputBuffer.Backspace();
-
-        return true;
-    }
+    private bool HandleBackspace() => InputBuffer.Backspace();
 }

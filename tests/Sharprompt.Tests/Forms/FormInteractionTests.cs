@@ -694,6 +694,26 @@ public class FormInteractionTests
         Assert.Equal(1, enumerationCount);
     }
 
+    [Theory]
+    [InlineData(ConsoleKey.End, (ConsoleModifiers)0)]
+    [InlineData(ConsoleKey.RightArrow, (ConsoleModifiers)0)]
+    [InlineData(ConsoleKey.RightArrow, ConsoleModifiers.Control)]
+    public void InputForm_NavigationAtVisibleEnd_CommitsInsertionAfterMergedCluster(ConsoleKey key, ConsoleModifiers modifiers)
+    {
+        var (driver, configuration) = CreateTestContext();
+
+        driver.EnqueueText("कष");
+        driver.EnqueueKey(ConsoleKey.LeftArrow);
+        driver.EnqueueText("\u094D");
+        driver.EnqueueKey(key, modifiers);
+        driver.EnqueueText("x");
+        driver.EnqueueEnter();
+
+        using var form = new InputForm<string>(new InputOptions<string> { Message = "message" }, configuration);
+
+        Assert.Equal("क्षx", form.Start());
+    }
+
     [Fact]
     public void InputForm_TypedText_ReturnsConvertedValue()
     {

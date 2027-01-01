@@ -365,6 +365,42 @@ public class TextInputBufferTests
     }
 
     [Fact]
+    public void BufferedInsertBeforeSuffixDefersGraphemeParsing()
+    {
+        var buffer = CreateTextInputBuffer("_!");
+        var pasted = new string('a', 1024);
+
+        var before = System.GC.GetAllocatedBytesForCurrentThread();
+        foreach (var c in pasted)
+        {
+            buffer.Insert(c);
+        }
+        var allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Allow ample buffer growth, but catch rebuilding the full index on every insert.
+        Assert.True(allocated < 1024 * 1024, $"Inserting 1024 characters allocated {allocated} bytes.");
+        Assert.Equal(pasted, buffer.ToBackwardString());
+        Assert.Equal("!", buffer.ToForwardString());
+    }
+
+    [Fact]
+    public void EmptyBufferReportsUnhandledNavigationAndDeletion()
+    {
+        var buffer = new TextInputBuffer();
+
+        Assert.False(buffer.MoveToStart());
+        Assert.False(buffer.MoveToEnd());
+        Assert.False(buffer.MoveForward());
+        Assert.False(buffer.MoveBackward());
+        Assert.False(buffer.MoveToNextWord());
+        Assert.False(buffer.MoveToPreviousWord());
+        Assert.False(buffer.Backspace());
+        Assert.False(buffer.BackspaceWord());
+        Assert.False(buffer.Delete());
+        Assert.False(buffer.DeleteWord());
+    }
+
+    [Fact]
     public void FlagInsertionKeepsCursorBetweenFlags()
     {
         var buffer = CreateTextInputBuffer("_🇯🇵!");
