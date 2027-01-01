@@ -1,5 +1,7 @@
 ﻿using System.Text;
 
+using Break = Sharprompt.Internal.UnicodeData.Break;
+
 namespace Sharprompt.Internal;
 
 /// <summary>
@@ -17,6 +19,7 @@ internal static class EastAsianWidth
         var boundary = new GraphemeBoundary();
         var width = 0;
         var clusterWidth = 0;
+        var hasHangulBase = false;
         var hasPictograph = false;
         var emojiSequence = false;
 
@@ -28,16 +31,30 @@ internal static class EastAsianWidth
             {
                 width += clusterWidth;
                 clusterWidth = 0;
+                hasHangulBase = false;
                 hasPictograph = false;
                 emojiSequence = false;
             }
 
             // GB9b attaches Prepend characters to the cluster, but their columns
             // are independent of the emoji presentation that follows.
-            if (properties.Boundary == UnicodeData.Break.Prepend)
+            if (properties.Boundary == Break.Prepend)
             {
                 width += properties.Width;
                 continue;
+            }
+
+            // GB6–GB8 join Hangul components into one syllable. Its leading
+            // consonant or precomposed syllable already occupies two columns.
+            // Break.V also includes non-Hangul characters outside the BMP.
+            if (rune.IsBmp && properties.Boundary is Break.L or Break.V or Break.T or Break.LV or Break.LVT)
+            {
+                if (hasHangulBase)
+                {
+                    continue;
+                }
+
+                hasHangulBase = properties.Boundary is Break.L or Break.LV or Break.LVT;
             }
 
             // A joined pictograph, emoji presentation selector, modifier or keycap

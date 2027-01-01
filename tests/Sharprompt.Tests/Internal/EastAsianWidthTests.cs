@@ -11,6 +11,16 @@ public class EastAsianWidthTests
     [InlineData("abc", 3)]
     [InlineData("あ", 2)]
     [InlineData("あいう", 6)]
+    [InlineData("가", 2)]
+    [InlineData("\u1100\u1161", 2)] // Decomposed 가
+    [InlineData("각", 2)]
+    [InlineData("\u1100\u1161\u11A8", 2)] // Decomposed 각
+    [InlineData("가\u11A8", 2)] // Partially composed 각
+    [InlineData("a\u1100\u1161\u11A8\u1100\u1161!", 6)]
+    [InlineData("\u0D4E\u1100\u1161", 3)] // Visible Prepend before a syllable
+    [InlineData("\u1161", 1)] // Standalone vowel
+    [InlineData("\u11A8", 1)] // Standalone trailing consonant
+    [InlineData("\u1100\U00016D63", 3)] // Non-Hangul character with the V break property
     [InlineData("𩸽", 2)]
     [InlineData("𩸽𠈻𠮷", 6)]
     [InlineData("🍣", 2)]
