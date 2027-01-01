@@ -345,6 +345,53 @@ public class TextInputBufferTests
         Assert.Equal("!", buffer.ToString());
     }
 
+    [Theory]
+    [InlineData("_🇯🇵!", "🇺🇸")]
+    [InlineData("a_💻!", "👩‍🔧")]
+    [InlineData("_ष!", "क्x")]
+    [InlineData("_\u1161!", "\u1100\u1102")]
+    public void ConsecutiveInsertsPreserveExistingText(string value, string inserted)
+    {
+        var buffer = CreateTextInputBuffer(value);
+        var prefix = buffer.ToBackwardString();
+        var suffix = buffer.ToForwardString();
+
+        foreach (var c in inserted)
+        {
+            buffer.Insert(c);
+            prefix += c;
+            Assert.Equal(prefix + suffix, buffer.ToBackwardString() + buffer.ToForwardString());
+        }
+    }
+
+    [Fact]
+    public void FlagInsertionKeepsCursorBetweenFlags()
+    {
+        var buffer = CreateTextInputBuffer("_🇯🇵!");
+
+        foreach (var c in "🇺🇸")
+        {
+            buffer.Insert(c);
+        }
+
+        Assert.Equal("🇺🇸", buffer.ToBackwardString());
+        Assert.Equal("🇯🇵!", buffer.ToForwardString());
+        buffer.Backspace();
+        buffer.Insert('x');
+        Assert.Equal("x🇯🇵!", buffer.ToString());
+    }
+
+    [Fact]
+    public void MovingAfterInsertionEndsConsecutiveInput()
+    {
+        var buffer = CreateTextInputBuffer("क_ष!");
+        buffer.Insert('\u094D');
+        buffer.MoveForward();
+        buffer.Insert('x');
+
+        Assert.Equal("क्ष!x", buffer.ToString());
+    }
+
     [Fact]
     public void InsertSurrogatePairBeforeCombiningMark()
     {
@@ -377,6 +424,9 @@ public class TextInputBufferTests
 
         Assert.Equal("क्ष", buffer.ToBackwardString());
         Assert.Equal("!", buffer.ToForwardString());
+        buffer.Insert('x');
+        Assert.Equal("क्षx!", buffer.ToString());
+        buffer.Backspace();
         buffer.MoveBackward();
         buffer.Delete();
         Assert.Equal("!", buffer.ToString());
@@ -398,18 +448,18 @@ public class TextInputBufferTests
         var textInputBuffer = new TextInputBuffer();
         var cursor = value.IndexOf('_');
 
-        for (var i = cursor + 1; i < value.Length; i++)
+        foreach (var c in value.Remove(cursor, 1))
         {
-            textInputBuffer.Insert(value[i]);
+            textInputBuffer.Insert(c);
         }
 
-        textInputBuffer.MoveToStart();
-
-        for (var i = 0; i < cursor; i++)
+        while (textInputBuffer.ToBackwardString().Length > cursor)
         {
-            textInputBuffer.Insert(value[i]);
+            textInputBuffer.MoveBackward();
         }
 
+        Assert.Equal(value[..cursor], textInputBuffer.ToBackwardString());
+        Assert.Equal(value[(cursor + 1)..], textInputBuffer.ToForwardString());
         return textInputBuffer;
     }
 }
