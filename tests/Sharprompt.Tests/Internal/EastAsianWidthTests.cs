@@ -28,6 +28,9 @@ public class EastAsianWidthTests
     [InlineData("\U0001FA8E", 2)] // Treasure chest
     [InlineData("\U0001FAC8", 2)] // Hairy creature
     [InlineData("\U0001FACD", 2)] // Orca
+    [InlineData("\u0D4E\U0001FACD", 3)]
+    [InlineData("\u0D4E👩‍💻", 3)]
+    [InlineData("\u0D4E❤️", 3)]
     [InlineData("\U0001FAEA", 2)] // Distorted face
     [InlineData("\U0001FAEF", 2)] // Fight cloud
     [InlineData("\U0001FAEB", 1)] // Reserved, just outside a wide range

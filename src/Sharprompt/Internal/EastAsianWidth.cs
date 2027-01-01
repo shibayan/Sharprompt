@@ -17,6 +17,7 @@ internal static class EastAsianWidth
         var boundary = new GraphemeBoundary();
         var width = 0;
         var clusterWidth = 0;
+        var hasPictograph = false;
         var emojiSequence = false;
 
         foreach (var rune in value.EnumerateRunes())
@@ -27,13 +28,23 @@ internal static class EastAsianWidth
             {
                 width += clusterWidth;
                 clusterWidth = 0;
+                hasPictograph = false;
                 emojiSequence = false;
             }
 
+            // GB9b attaches Prepend characters to the cluster, but their columns
+            // are independent of the emoji presentation that follows.
+            if (properties.Boundary == UnicodeData.Break.Prepend)
+            {
+                width += properties.Width;
+                continue;
+            }
+
             // A joined pictograph, emoji presentation selector, modifier or keycap
-            // makes the entire visible cluster two columns. Flag pairs already sum to two.
+            // makes the emoji two columns. Flag pairs already sum to two.
             emojiSequence |= rune.Value is 0xFE0F or 0x20E3 or (>= 0x1F3FB and <= 0x1F3FF)
-                || (properties.Pictographic && clusterWidth > 0);
+                || (properties.Pictographic && hasPictograph);
+            hasPictograph |= properties.Pictographic;
 
             clusterWidth += properties.Width;
 
