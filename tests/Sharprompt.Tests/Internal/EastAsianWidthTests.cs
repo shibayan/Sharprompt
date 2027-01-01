@@ -16,6 +16,11 @@ public class EastAsianWidthTests
     [InlineData("각", 2)]
     [InlineData("\u1100\u1161\u11A8", 2)] // Decomposed 각
     [InlineData("가\u11A8", 2)] // Partially composed 각
+    [InlineData("\u1100\u1100", 4)] // L + L
+    [InlineData("\u1100가", 4)] // L + LV
+    [InlineData("\u1100각", 4)] // L + LVT
+    [InlineData("\u1100\u1100\u1161\u11A8", 4)] // L + decomposed 각
+    [InlineData("\u1100가\u11A8", 4)] // L + partially composed 각
     [InlineData("a\u1100\u1161\u11A8\u1100\u1161!", 6)]
     [InlineData("\u0D4E\u1100\u1161", 3)] // Visible Prepend before a syllable
     [InlineData("\u1161", 1)] // Standalone vowel

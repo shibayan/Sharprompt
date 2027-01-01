@@ -44,18 +44,15 @@ internal static class EastAsianWidth
                 continue;
             }
 
-            // GB6–GB8 join Hangul components into one syllable. Its leading
-            // consonant or precomposed syllable already occupies two columns.
+            // GB6 can join multiple wide bases. Count each base, but let its
+            // vowel and trailing jamo share the same columns.
             // Break.V also includes non-Hangul characters outside the BMP.
-            if (rune.IsBmp && properties.Boundary is Break.L or Break.V or Break.T or Break.LV or Break.LVT)
+            if (hasHangulBase && rune.IsBmp && properties.Boundary is Break.V or Break.T)
             {
-                if (hasHangulBase)
-                {
-                    continue;
-                }
-
-                hasHangulBase = properties.Boundary is Break.L or Break.LV or Break.LVT;
+                continue;
             }
+
+            hasHangulBase |= properties.Boundary is Break.L or Break.LV or Break.LVT;
 
             // A joined pictograph, emoji presentation selector, modifier or keycap
             // makes the emoji two columns. Flag pairs already sum to two.
