@@ -75,7 +75,9 @@ The property is read each time the items are shown, so the names follow `Culture
 
 ## Unicode Support
 
-Sharprompt supports multi-byte characters and emoji. For best results, set the output encoding to UTF-8:
+Sharprompt uses Unicode 17.0 data to move the cursor and delete text by extended grapheme cluster. For example, a letter with a combining accent or a family emoji can be deleted with one Backspace.
+
+Sharprompt counts wide and fullwidth characters as two columns and ambiguous characters as one. Actual widths may vary by terminal. For best results, set the output encoding to UTF-8.
 
 ```csharp
 Console.OutputEncoding = Encoding.UTF8;

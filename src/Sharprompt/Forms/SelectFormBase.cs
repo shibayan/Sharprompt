@@ -105,12 +105,10 @@ internal abstract class SelectFormBase<TItem, TResult> : FormBase<TResult> where
 
     private bool HandleBackspace()
     {
-        if (InputBuffer.IsStart)
+        if (!InputBuffer.Backspace())
         {
             return false;
         }
-
-        InputBuffer.Backspace();
 
         Paginator.UpdateFilter(InputBuffer.ToString());
 

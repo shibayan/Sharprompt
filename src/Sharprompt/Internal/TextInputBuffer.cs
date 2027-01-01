@@ -1,5 +1,4 @@
-﻿using System.Globalization;
-using System.Text;
+﻿using System.Text;
 
 namespace Sharprompt.Internal;
 
@@ -9,10 +8,12 @@ namespace Sharprompt.Internal;
 internal class TextInputBuffer
 {
     private readonly StringBuilder _inputBuffer = new();
-    private int[] _textElementStarts = [];
+    private int[]? _textElementStarts;
 
+    // Consecutive input stays before the original suffix. Rendering may advance
+    // to a grapheme boundary without changing where the next UTF-16 unit goes.
     private int _position;
-    private bool _isTextElementStartsDirty = true;
+    private int CursorPosition => GetBoundaryAtOrAfter(_position);
 
     /// <summary>
     /// The input length in UTF-16 code units rather than terminal columns or Unicode text elements.
@@ -27,116 +28,53 @@ internal class TextInputBuffer
     /// <summary>
     /// Whether the edit cursor is at the end of the input.
     /// </summary>
-    public bool IsEnd => _position == _inputBuffer.Length;
+    public bool IsEnd => CursorPosition == _inputBuffer.Length;
 
     /// <summary>
-    /// Inserts a UTF-16 code unit at the cursor and advances the cursor past it.
+    /// Inserts a UTF-16 code unit without segmenting a partially entered sequence.
     /// </summary>
     /// <param name="value">The UTF-16 code unit to insert at the cursor.</param>
     public void Insert(char value)
     {
-        _inputBuffer.Insert(_position++, value);
-        _isTextElementStartsDirty = true;
+        _inputBuffer.Insert(_position, value);
+        _position++;
+        _textElementStarts = null;
     }
 
     /// <summary>
     /// Removes the Unicode text element before the cursor and moves to its start.
     /// </summary>
-    /// <remarks>Callers check IsStart before deleting.</remarks>
-    public void Backspace()
+    public bool Backspace()
     {
-        var start = GetPreviousTextElementStart(_position);
-        var count = _position - start;
-
-        _position = start;
-        _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        var cursor = CursorPosition;
+        return RemoveRange(GetPreviousTextElementStart(cursor), cursor);
     }
 
     /// <summary>
-    /// Removes the Unicode text element at the cursor without moving the cursor.
+    /// Removes the Unicode text element at the cursor.
     /// </summary>
-    /// <remarks>Callers check IsEnd before deleting.</remarks>
-    public void Delete()
+    public bool Delete()
     {
-        var end = GetNextTextElementEnd(_position);
-
-        _inputBuffer.Remove(_position, end - _position);
-        _isTextElementStartsDirty = true;
+        var cursor = CursorPosition;
+        return RemoveRange(cursor, GetNextTextElementEnd(cursor));
     }
 
     /// <summary>
     /// Removes preceding whitespace and the preceding word, moving the cursor to the deletion start.
     /// </summary>
-    public void BackspaceWord()
+    public bool BackspaceWord()
     {
-        var count = 0;
-
-        while (_position > 0)
-        {
-            var start = GetPreviousTextElementStart(_position);
-
-            if (!IsWhiteSpace(start, _position - start))
-            {
-                break;
-            }
-
-            count += _position - start;
-            _position = start;
-        }
-
-        while (_position > 0)
-        {
-            var start = GetPreviousTextElementStart(_position);
-
-            if (IsWhiteSpace(start, _position - start))
-            {
-                break;
-            }
-
-            count += _position - start;
-            _position = start;
-        }
-
-        _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        var cursor = CursorPosition;
+        return RemoveRange(GetPreviousWordStart(cursor), cursor);
     }
 
     /// <summary>
-    /// Removes the following word and its trailing whitespace without moving the cursor.
+    /// Removes the following word and its trailing whitespace.
     /// </summary>
-    public void DeleteWord()
+    public bool DeleteWord()
     {
-        var count = 0;
-
-        while (_position + count < _inputBuffer.Length)
-        {
-            var start = _position + count;
-            var end = GetNextTextElementEnd(start);
-
-            if (IsWhiteSpace(start, end - start))
-            {
-                break;
-            }
-
-            count += end - start;
-        }
-
-        while (_position + count < _inputBuffer.Length)
-        {
-            var start = _position + count;
-            var end = GetNextTextElementEnd(start);
-
-            if (!IsWhiteSpace(start, end - start))
-            {
-                break;
-            }
-
-            count += end - start;
-        }
-
-        _inputBuffer.Remove(_position, count);
-        _isTextElementStartsDirty = true;
+        var cursor = CursorPosition;
+        return RemoveRange(cursor, GetNextWordEnd(cursor));
     }
 
     /// <summary>
@@ -147,103 +85,53 @@ internal class TextInputBuffer
         _position = 0;
         _inputBuffer.Clear();
         _textElementStarts = [];
-        _isTextElementStartsDirty = false;
     }
 
     /// <summary>
     /// Moves to the start of the previous Unicode text element.
     /// </summary>
-    public void MoveBackward()
-    {
-        _position = GetPreviousTextElementStart(_position);
-    }
+    public bool MoveBackward() => SetCursor(GetPreviousTextElementStart(CursorPosition));
 
     /// <summary>
     /// Moves to the end of the next Unicode text element.
     /// </summary>
-    public void MoveForward() => _position = GetNextTextElementEnd(_position);
+    public bool MoveForward() => SetCursor(GetNextTextElementEnd(CursorPosition));
 
     /// <summary>
     /// Skips preceding whitespace and moves to the beginning of the preceding word.
     /// </summary>
-    public void MoveToPreviousWord()
-    {
-        while (_position > 0)
-        {
-            var start = GetPreviousTextElementStart(_position);
-
-            if (!IsWhiteSpace(start, _position - start))
-            {
-                break;
-            }
-
-            _position = start;
-        }
-
-        while (_position > 0)
-        {
-            var start = GetPreviousTextElementStart(_position);
-
-            if (IsWhiteSpace(start, _position - start))
-            {
-                break;
-            }
-
-            _position = start;
-        }
-    }
+    public bool MoveToPreviousWord() => SetCursor(GetPreviousWordStart(CursorPosition));
 
     /// <summary>
     /// Skips the following word and its trailing whitespace to reach the next word.
     /// </summary>
-    public void MoveToNextWord()
-    {
-        while (_position < _inputBuffer.Length)
-        {
-            var end = GetNextTextElementEnd(_position);
-
-            if (IsWhiteSpace(_position, end - _position))
-            {
-                break;
-            }
-
-            _position = end;
-        }
-
-        while (_position < _inputBuffer.Length)
-        {
-            var end = GetNextTextElementEnd(_position);
-
-            if (!IsWhiteSpace(_position, end - _position))
-            {
-                break;
-            }
-
-            _position = end;
-        }
-    }
+    public bool MoveToNextWord() => SetCursor(GetNextWordEnd(CursorPosition));
 
     /// <summary>
     /// Moves the edit cursor to the start without changing the input.
     /// </summary>
-    public void MoveToStart() => _position = 0;
+    public bool MoveToStart() => SetCursor(0);
 
     /// <summary>
     /// Moves the edit cursor to the end without changing the input.
     /// </summary>
-    public void MoveToEnd() => _position = _inputBuffer.Length;
+    public bool MoveToEnd() => SetCursor(_inputBuffer.Length);
 
     /// <summary>
     /// Returns the input before the edit cursor for rendering.
     /// </summary>
     /// <returns>The text before the edit cursor.</returns>
-    public string ToBackwardString() => _inputBuffer.ToString(0, _position);
+    public string ToBackwardString() => _inputBuffer.ToString(0, CursorPosition);
 
     /// <summary>
     /// Returns the input after the edit cursor for rendering.
     /// </summary>
     /// <returns>The text after the edit cursor.</returns>
-    public string ToForwardString() => _inputBuffer.ToString(_position, _inputBuffer.Length - _position);
+    public string ToForwardString()
+    {
+        var cursor = CursorPosition;
+        return _inputBuffer.ToString(cursor, Length - cursor);
+    }
 
     /// <summary>
     /// Returns the complete input without changing the edit cursor.
@@ -251,8 +139,98 @@ internal class TextInputBuffer
     /// <returns>The complete input string.</returns>
     public override string ToString() => _inputBuffer.ToString();
 
+    private int GetPreviousWordStart(int position)
+    {
+        while (position > 0)
+        {
+            var start = GetPreviousTextElementStart(position);
+
+            if (!IsWhiteSpace(start, position - start))
+            {
+                break;
+            }
+
+            position = start;
+        }
+
+        while (position > 0)
+        {
+            var start = GetPreviousTextElementStart(position);
+
+            if (IsWhiteSpace(start, position - start))
+            {
+                break;
+            }
+
+            position = start;
+        }
+
+        return position;
+    }
+
+    private int GetNextWordEnd(int position)
+    {
+        while (position < _inputBuffer.Length)
+        {
+            var end = GetNextTextElementEnd(position);
+
+            if (IsWhiteSpace(position, end - position))
+            {
+                break;
+            }
+
+            position = end;
+        }
+
+        while (position < _inputBuffer.Length)
+        {
+            var end = GetNextTextElementEnd(position);
+
+            if (!IsWhiteSpace(position, end - position))
+            {
+                break;
+            }
+
+            position = end;
+        }
+
+        return position;
+    }
+
+    // Navigation commits the insertion point even when the visible cursor
+    // was already at the requested boundary.
+    private bool SetCursor(int position)
+    {
+        var changed = _position != position;
+        _position = position;
+        return changed;
+    }
+
+    private bool RemoveRange(int start, int end)
+    {
+        if (start == end)
+        {
+            return SetCursor(start);
+        }
+
+        _inputBuffer.Remove(start, end - start);
+        _textElementStarts = null;
+        _position = GetBoundaryAtOrAfter(start);
+        return true;
+    }
+
+    // The element containing the preceding code unit ends at the requested
+    // position unless the edit joined text across it.
+    private int GetBoundaryAtOrAfter(int position) =>
+        position == 0 || position == Length ? position : GetNextTextElementEnd(position - 1);
+
     private int GetPreviousTextElementStart(int position)
     {
+        if (position == 0)
+        {
+            return position;
+        }
+
         var indices = GetTextElementStarts();
         var index = System.Array.BinarySearch(indices, position);
 
@@ -268,6 +246,11 @@ internal class TextInputBuffer
 
     private int GetNextTextElementEnd(int position)
     {
+        if (position == Length)
+        {
+            return position;
+        }
+
         var indices = GetTextElementStarts();
         var index = System.Array.BinarySearch(indices, position);
 
@@ -294,14 +277,6 @@ internal class TextInputBuffer
         return true;
     }
 
-    private int[] GetTextElementStarts()
-    {
-        if (_isTextElementStartsDirty)
-        {
-            _textElementStarts = StringInfo.ParseCombiningCharacters(_inputBuffer.ToString());
-            _isTextElementStartsDirty = false;
-        }
-
-        return _textElementStarts;
-    }
+    private int[] GetTextElementStarts() =>
+        _textElementStarts ??= GraphemeBoundary.GetStarts(_inputBuffer.ToString());
 }

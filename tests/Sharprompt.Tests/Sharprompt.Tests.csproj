@@ -17,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Internal\GraphemeBreakTest.txt" LogicalName="GraphemeBreakTest.txt" />
     <ProjectReference Include="..\..\src\Sharprompt\Sharprompt.csproj" />
   </ItemGroup>
 

@@ -271,6 +271,8 @@ public enum MyEnum
 
 ### Unicode support
 
+Sharprompt uses Unicode 17.0 data to estimate terminal column widths and to move the cursor or delete text by grapheme cluster.
+
 ```csharp
 using Sharprompt;
 using System.Text;
